@@ -584,8 +584,7 @@ body.gating{overflow:hidden;background:#5c0f13}
 body.gating #app{visibility:hidden}
 #gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:0 26px;
   background:radial-gradient(122% 78% at 50% 26%,#A81F27 0%,#88151B 36%,#661014 66%,#430A0C 100%);
-  color:#F6E8CF;font-family:"Songti SC","STSong","SimSun",serif;overflow:hidden;
-  -webkit-tap-highlight-color:transparent}
+  color:#F6E8CF;font-family:"Songti SC","STSong","SimSun",serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #gate::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.34;mix-blend-mode:multiply;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.3 .95' numOctaves='3'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23f)' opacity='.5'/%3E%3C/svg%3E")}
 #gate .wrap{position:relative;z-index:1;width:100%;max-width:330px;text-align:center;animation:gin .9s both}
@@ -608,7 +607,9 @@ body.gating #app{visibility:hidden}
   box-shadow:0 12px 26px rgba(30,0,0,.4),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .12s,opacity .2s}
 #gate #btn:active{transform:translateY(1px)}
 #gate #btn[disabled]{opacity:.62}
-#gate #err{margin-top:15px;min-height:17px;font-size:12px;letter-spacing:.14em;color:#FFC7A2;opacity:0;transition:opacity .3s}
+#gate #stage{margin-top:14px;min-height:15px;font-size:11px;letter-spacing:.2em;color:rgba(246,224,196,.5);opacity:0;transition:opacity .25s}
+#gate #stage.on{opacity:1}
+#gate #err{margin-top:8px;min-height:17px;font-size:12px;letter-spacing:.14em;color:#FFC7A2;opacity:0;transition:opacity .3s}
 #gate #err.on{opacity:1}
 #gate .shake{animation:gsk .42s}
 @keyframes gsk{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
@@ -769,9 +770,145 @@ body.gating #app{visibility:hidden}
     <p class="sub">输入口令 · 翻开这一年</p>
     <input id="inp" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="我们家的暗号">
     <button id="btn">进 入</button>
+    <div id="stage"></div>
     <div id="err"></div>
   </div>
 </div>
+<script>
+(function(g){
+  var K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  var W=new Uint32Array(64);
+  function sha256(msg){
+    var H=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+    var len=msg.length, bits=len*8;
+    var withPad=((len+9+63)>>6)<<6;
+    var buf=new Uint8Array(withPad);
+    buf.set(msg);
+    buf[len]=0x80;
+    var dv=new DataView(buf.buffer);
+    dv.setUint32(withPad-8,Math.floor(bits/4294967296));
+    dv.setUint32(withPad-4,bits>>>0);
+    var a,b,c,d,e,f,g_,h,i,t1,t2,s0,s1,ch,mj
+    ;for(var off=0;off<withPad;off+=64){
+      for(i=0;i<16;i++) W[i]=dv.getUint32(off+i*4);
+      for(i=16;i<64;i++){
+        var w15=W[i-15],w2=W[i-2];
+        s0=((w15>>>7)|(w15<<25))^((w15>>>18)|(w15<<14))^(w15>>>3);
+        s1=((w2>>>17)|(w2<<15))^((w2>>>19)|(w2<<13))^(w2>>>10);
+        W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+      }
+      a=H[0];b=H[1];c=H[2];d=H[3];e=H[4];f=H[5];g_=H[6];h=H[7];
+      for(i=0;i<64;i++){
+        s1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));
+        ch=(e&f)^(~e&g_);
+        t1=(h+s1+ch+K[i]+W[i])>>>0;
+        s0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));
+        mj=(a&b)^(a&c)^(b&c);
+        t2=(s0+mj)>>>0;
+        h=g_;g_=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+      }
+      H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b)>>>0;H[2]=(H[2]+c)>>>0;H[3]=(H[3]+d)>>>0;
+      H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g_)>>>0;H[7]=(H[7]+h)>>>0;
+    }
+    var out=new Uint8Array(32),o=new DataView(out.buffer);
+    for(i=0;i<8;i++) o.setUint32(i*4,H[i]);
+    return out;
+  }
+  function hmac(key,msg){
+    if(key.length>64) key=sha256(key);
+    var k=new Uint8Array(64);k.set(key);
+    var ip=new Uint8Array(64),op=new Uint8Array(64),i;
+    for(i=0;i<64;i++){ip[i]=k[i]^0x36;op[i]=k[i]^0x5c;}
+    var inner=new Uint8Array(64+msg.length);
+    inner.set(ip);inner.set(msg,64);
+    var ih=sha256(inner);
+    var outer=new Uint8Array(96);
+    outer.set(op);outer.set(ih,64);
+    return sha256(outer);
+  }
+  function pbkdf2(pw,salt,iters,dkLen){
+    var out=new Uint8Array(dkLen),blocks=Math.ceil(dkLen/32),i,j;
+    for(i=1;i<=blocks;i++){
+      var m=new Uint8Array(salt.length+4);
+      m.set(salt);
+      m[salt.length]=i>>>24;m[salt.length+1]=(i>>>16)&255;m[salt.length+2]=(i>>>8)&255;m[salt.length+3]=i&255;
+      var u=hmac(pw,m),t=new Uint8Array(u);
+      for(j=1;j<iters;j++){ u=hmac(pw,u); for(var k2=0;k2<32;k2++) t[k2]^=u[k2]; }
+      out.set(t.subarray(0,Math.min(32,dkLen-(i-1)*32)),(i-1)*32);
+    }
+    return out;
+  }
+  function rotl(x,n){return ((x<<n)|(x>>>(32-n)))>>>0;}
+  function qr(x,a,b,c,d){
+    x[a]=(x[a]+x[b])>>>0;x[d]^=x[a];x[d]=rotl(x[d],16);
+    x[c]=(x[c]+x[d])>>>0;x[b]^=x[c];x[b]=rotl(x[b],12);
+    x[a]=(x[a]+x[b])>>>0;x[d]^=x[a];x[d]=rotl(x[d],8);
+    x[c]=(x[c]+x[d])>>>0;x[b]^=x[c];x[b]=rotl(x[b],7);
+  }
+  function chacha20(key,nonce,data){
+    var s=new Uint32Array(16),out=new Uint8Array(data.length),i;
+    s[0]=0x61707865;s[1]=0x3320646e;s[2]=0x79622d32;s[3]=0x6b206574;
+    var kv=new DataView(key.buffer,key.byteOffset,32);
+    for(i=0;i<8;i++) s[4+i]=kv.getUint32(i*4,true);
+    var nv=new DataView(nonce.buffer,nonce.byteOffset,12);
+    s[13]=nv.getUint32(0,true);s[14]=nv.getUint32(4,true);s[15]=nv.getUint32(8,true);
+    var x=new Uint32Array(16),block=new Uint8Array(64),bv=new DataView(block.buffer);
+    var off=0,ctr=0;
+    while(off<data.length){
+      s[12]=ctr;
+      x.set(s);
+      for(i=0;i<10;i++){
+        qr(x,0,4,8,12);qr(x,1,5,9,13);qr(x,2,6,10,14);qr(x,3,7,11,15);
+        qr(x,0,5,10,15);qr(x,1,6,11,12);qr(x,2,7,8,13);qr(x,3,4,9,14);
+      }
+      for(i=0;i<16;i++) bv.setUint32(i*4,(x[i]+s[i])>>>0,true);
+      var n=Math.min(64,data.length-off);
+      for(i=0;i<n;i++) out[off+i]=data[off+i]^block[i];
+      off+=64;ctr++;
+    }
+    return out;
+  }
+  function mac_key(k){
+    var b=new Uint8Array(k.length+3);b.set(k);b[k.length]=0x6d;b[k.length+1]=0x61;b[k.length+2]=0x63;
+    return sha256(b);
+  }
+  function open(buf,pwBytes){
+    if(buf.length<16+12+32+1) return {ok:false,reason:'short'};
+    var salt=buf.subarray(0,16),nonce=buf.subarray(16,28),
+        ct=buf.subarray(28,buf.length-32),tag=buf.subarray(buf.length-32);
+    var key=pbkdf2(pwBytes,salt,20000,32);
+    var k1=key,k2=mac_key(key);
+    var m=new Uint8Array(salt.length+nonce.length+ct.length);
+    m.set(salt);m.set(nonce,16);m.set(ct,28);
+    var t=hmac(k2,m);
+    var diff=0;for(var i=0;i<32;i++) diff|=t[i]^tag[i];
+    if(diff!==0) return {ok:false,reason:'bad'};
+    return {ok:true,data:chacha20(k1,nonce,ct)};
+  }
+  function seal(data,pwBytes){
+    var rnd=function(n){var a=new Uint8Array(n);if(typeof crypto!=='undefined'&&crypto.getRandomValues)crypto.getRandomValues(a);else for(var i=0;i<n;i++)a[i]=Math.random()*256|0;return a;};
+    var salt=rnd(16),nonce=rnd(12);
+    var key=pbkdf2(pwBytes,salt,20000,32);
+    var ct=chacha20(key,nonce,data);
+    var m=new Uint8Array(16+12+ct.length);
+    m.set(salt);m.set(nonce,16);m.set(ct,28);
+    var tag=hmac(mac_key(key),m);
+    var out=new Uint8Array(16+12+ct.length+32);
+    out.set(m);out.set(tag,m.length);
+    return out;
+  }
+  var PC={sha256:sha256,hmac:hmac,pbkdf2:pbkdf2,chacha20:chacha20,open:open,seal:seal,mac_key:mac_key};
+  if(typeof module!=='undefined'&&module.exports) module.exports=PC; else g.PC=PC;
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
 <script>window.__boot=function(__D){
 var PHOTOS=__D.PHOTOS,PHOTODIM=__D.PHOTODIM,MONTHS=__D.MONTHS;
 
@@ -1594,11 +1731,12 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
 
 <script>
 (function(){
-  var BIN='a7k3d9.bin';
+  var BIN='k3n8v1.bin';
   var inp=document.getElementById('inp'),btn=document.getElementById('btn'),
-      err=document.getElementById('err'),gate=document.getElementById('gate');
+      err=document.getElementById('err'),gate=document.getElementById('gate'),
+      stage=document.getElementById('stage');
 
-  /* ---------- 音效 ---------- */
+  /* 音效 */
   var AC=null;
   function actx(){
     try{
@@ -1624,23 +1762,26 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
   function errS(){var c=actx();if(!c)return;var t=c.currentTime;
     note(c,300,238,t+.004,.10,.16,'triangle');note(c,300,238,t+.109,.11,.14,'triangle');}
 
-  /* ---------- 拿载荷 ---------- */
+  function setStage(t){ if(t){stage.textContent=t;stage.classList.add('on');} else {stage.classList.remove('on');} }
+
+  /* 取载荷（XHR，带超时，兼容性最好） */
   var pre=null;
   function load(){
     if(!pre){
       pre=new Promise(function(res,rej){
-        if(window.fetch){
-          fetch(BIN,{credentials:'omit'}).then(function(r){
-            if(!r.ok) throw new Error('HTTP '+r.status);
-            return r.arrayBuffer();
-          }).then(res,rej);
-        }else{
+        try{
           var x=new XMLHttpRequest();
-          x.open('GET',BIN,true);x.responseType='arraybuffer';
-          x.onload=function(){(x.status>=200&&x.status<300)?res(x.response):rej(new Error('HTTP '+x.status));};
+          x.open('GET',BIN,true);
+          x.responseType='arraybuffer';
+          x.timeout=15000;
+          x.onload=function(){
+            if(x.status>=200&&x.status<300&&x.response&&x.response.byteLength>1000) res(x.response);
+            else rej(new Error('http '+x.status));
+          };
           x.onerror=function(){rej(new Error('net'));};
+          x.ontimeout=function(){rej(new Error('timeout'));};
           x.send();
-        }
+        }catch(e){rej(e);}
       });
     }
     return pre;
@@ -1648,10 +1789,9 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
   load();
 
   function fail(msg){
-    errS();
+    errS();setStage('');
     btn.disabled=false;btn.textContent='进 入';
-    err.textContent=msg;
-    err.classList.add('on');
+    err.textContent=msg;err.classList.add('on');
     gate.classList.remove('shake');void gate.offsetWidth;gate.classList.add('shake');
   }
 
@@ -1667,7 +1807,7 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
     document.body.classList.remove('gating');
     try{ window.__boot(D); }
     catch(e){ document.body.classList.add('gating'); fail('页面没能展开，刷新再试一次'); return; }
-    okS();
+    okS();setStage('');
     gate.style.transition='opacity .55s ease';
     gate.style.pointerEvents='none';
     gate.style.opacity='0';
@@ -1677,30 +1817,34 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
   function unlock(){
     var v=norm(inp.value);
     if(!v){fail('先输入口令');return;}
-    if(!(window.crypto&&window.crypto.subtle)){fail('这个浏览器不支持解密 · 请点右上角用浏览器打开');return;}
     btn.disabled=true;btn.textContent='正在展开…';
     err.classList.remove('on');
     tapS();
+    setStage('正在取数据…');
     load().then(function(ab){
-      var salt=new Uint8Array(ab,0,16),iv=new Uint8Array(ab,16,12),ct=new Uint8Array(ab,28);
-      return crypto.subtle.importKey('raw',new TextEncoder().encode(v),'PBKDF2',false,['deriveKey'])
-        .then(function(km){
-          return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:250000,hash:'SHA-256'},
-            km,{name:'AES-GCM',length:256},false,['decrypt']);
-        })
-        .then(function(key){
-          return crypto.subtle.decrypt({name:'AES-GCM',iv:iv,tagLength:128},key,ct);
-        })
-        .then(function(pt){
-          var D=JSON.parse(new TextDecoder('utf-8').decode(pt));
+      setStage('正在解密…');
+      setTimeout(function(){
+        var r;
+        try{ r=PC.open(new Uint8Array(ab),new TextEncoder().encode(v)); }
+        catch(e){ pre=null;fail('这一下没解开，再点一次');return; }
+        if(!r.ok){
+          if(r.reason==='bad'){fail('口令不对，再想想');}
+          else{pre=null;fail('文件不完整，再点一次');}
+          return;
+        }
+        var text;
+        try{ text=new TextDecoder('utf-8').decode(r.data); }catch(e){ fail('这一下没解开，再点一次');return; }
+        setStage('正在排版…');
+        setTimeout(function(){
+          var D;
+          try{ D=JSON.parse(text); }catch(e){ pre=null;fail('数据坏了，再点一次');return; }
           boot(D);
-        });
+        },20);
+      },40);
     }).catch(function(e){
-      var nm=(e&&e.name)||'';
-      if(nm==='OperationError'){fail('口令不对，再想想');}
-      else if(e&&String(e.message||'').indexOf('HTTP')===0){fail('文件没取到，再点一次');}
-      else if(nm==='SyntaxError'||nm==='TypeError'){fail('这一下没解开，再点一次');}
-      else{pre=null;fail('网络没连上，再点一次');}
+      pre=null;
+      var m=(e&&e.message)||'';
+      fail(m==='timeout'?'数据没下来（网络慢），再点一次':'网络没连上，再点一次');
     });
   }
 
