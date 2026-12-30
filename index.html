@@ -1764,10 +1764,19 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
 
   function setStage(t){ if(t){stage.textContent=t;stage.classList.add('on');} else {stage.classList.remove('on');} }
 
-  /* 取载荷：6 片并发，每片失败重试 3 次，带进度 */
+  /* 取载荷：6 片并发；每片多源竞速（自有 Pages + jsDelivr + gh-proxy），谁快用谁 */
   var CH=['n5a.bin','n5b.bin','n5c.bin','n5d.bin','n5e.bin','n5f.bin'];
+  var OWN='SevenCharacterQuatrain',REPO='nq7x2k4v',SHA='40b59cb';
   var pre=null;
-  function fetchOne(url){
+  function srcs(name){
+    return [
+      'https://gcore.jsdelivr.net/gh/'+OWN+'/'+REPO+'@'+SHA+'/'+name,
+      'https://gh-proxy.com/https://raw.githubusercontent.com/'+OWN+'/'+REPO+'/'+SHA+'/'+name,
+      'https://cdn.jsdelivr.net/gh/'+OWN+'/'+REPO+'@'+SHA+'/'+name,
+      name
+    ];
+  }
+  function fetchBin(url){
     return new Promise(function(res,rej){
       var settled=false;
       function ok(v){ if(!settled){settled=true;res(v);} }
@@ -1777,9 +1786,9 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
           var x=new XMLHttpRequest();
           x.open('GET',url,true);
           x.responseType='arraybuffer';
-          x.timeout=45000;
+          x.timeout=30000;
           x.onload=function(){
-            if(x.status>=200&&x.status<300&&x.response&&x.response.byteLength>0) ok(x.response);
+            if(x.status>=200&&x.status<300&&x.response&&x.response.byteLength>1000) ok(x.response);
             else bad(new Error('http '+x.status));
           };
           x.onerror=function(){bad(new Error('net'));};
@@ -1797,18 +1806,42 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
       }else{ viaXhr(); }
     });
   }
-  function withRetry(url,n){
-    return fetchOne(url).catch(function(e){
+  function getChunk(name){
+    var list=srcs(name);
+    return new Promise(function(res,rej){
+      var settled=false,started=new Array(list.length),done=0,timers=[];
+      function start(i){
+        if(settled||started[i]) return;
+        started[i]=true;
+        fetchBin(list[i]).then(function(b){
+          if(settled) return;
+          settled=true;
+          timers.forEach(function(t){clearTimeout(t);});
+          res(b);
+        },function(){
+          if(settled) return;
+          done++;
+          if(done>=list.length){ rej(new Error('all')); return; }
+          for(var j=0;j<list.length;j++) if(!started[j]){ start(j); break; }
+        });
+      }
+      start(0);start(1);
+      timers.push(setTimeout(function(){start(2);},2600));
+      timers.push(setTimeout(function(){start(3);},4600));
+    });
+  }
+  function withRetry(name,n){
+    return getChunk(name).catch(function(e){
       if(n<=1) throw e;
-      setStage('正在取数据 · 重试…');
-      return new Promise(function(r){setTimeout(r,700);}).then(function(){ return withRetry(url,n-1); });
+      setStage('正在取数据 · 换源重试…');
+      return new Promise(function(r){setTimeout(r,700);}).then(function(){ return withRetry(name,n-1); });
     });
   }
   function load(){
     if(pre) return pre;
     var got=new Array(CH.length),done=0;
     pre=Promise.all(CH.map(function(u,i){
-      return withRetry(u,3).then(function(b){
+      return withRetry(u,2).then(function(b){
         got[i]=new Uint8Array(b);done++;
         setStage('正在取数据 · '+done+'/'+CH.length);
       });
@@ -1880,7 +1913,7 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
     }).catch(function(e){
       pre=null;
       var m=(e&&e.message)||'';
-      fail(m==='timeout'?'这一片数据超时了，再点一次':'数据没下来，再点一次');
+      fail('数据没下来，再点一次');
     });
   }
 
