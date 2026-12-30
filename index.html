@@ -1764,26 +1764,62 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
 
   function setStage(t){ if(t){stage.textContent=t;stage.classList.add('on');} else {stage.classList.remove('on');} }
 
-  /* 取载荷（XHR，带超时，兼容性最好） */
+  /* 取载荷：6 片并发，每片失败重试 3 次，带进度 */
+  var CH=['n5a.bin','n5b.bin','n5c.bin','n5d.bin','n5e.bin','n5f.bin'];
   var pre=null;
-  function load(){
-    if(!pre){
-      pre=new Promise(function(res,rej){
+  function fetchOne(url){
+    return new Promise(function(res,rej){
+      var settled=false;
+      function ok(v){ if(!settled){settled=true;res(v);} }
+      function bad(e){ if(!settled){settled=true;rej(e);} }
+      function viaXhr(){
         try{
           var x=new XMLHttpRequest();
-          x.open('GET',BIN,true);
+          x.open('GET',url,true);
           x.responseType='arraybuffer';
-          x.timeout=15000;
+          x.timeout=45000;
           x.onload=function(){
-            if(x.status>=200&&x.status<300&&x.response&&x.response.byteLength>1000) res(x.response);
-            else rej(new Error('http '+x.status));
+            if(x.status>=200&&x.status<300&&x.response&&x.response.byteLength>0) ok(x.response);
+            else bad(new Error('http '+x.status));
           };
-          x.onerror=function(){rej(new Error('net'));};
-          x.ontimeout=function(){rej(new Error('timeout'));};
+          x.onerror=function(){bad(new Error('net'));};
+          x.ontimeout=function(){bad(new Error('timeout'));};
           x.send();
-        }catch(e){rej(e);}
+        }catch(e){bad(e);}
+      }
+      if(window.fetch){
+        try{
+          fetch(url,{credentials:'omit'}).then(function(r){
+            if(!r.ok) throw new Error('http '+r.status);
+            return r.arrayBuffer();
+          }).then(ok,function(){ viaXhr(); });
+        }catch(e){ viaXhr(); }
+      }else{ viaXhr(); }
+    });
+  }
+  function withRetry(url,n){
+    return fetchOne(url).catch(function(e){
+      if(n<=1) throw e;
+      setStage('正在取数据 · 重试…');
+      return new Promise(function(r){setTimeout(r,700);}).then(function(){ return withRetry(url,n-1); });
+    });
+  }
+  function load(){
+    if(pre) return pre;
+    var got=new Array(CH.length),done=0;
+    pre=Promise.all(CH.map(function(u,i){
+      return withRetry(u,3).then(function(b){
+        got[i]=new Uint8Array(b);done++;
+        setStage('正在取数据 · '+done+'/'+CH.length);
       });
-    }
+    })).then(function(){
+      var total=0,i;
+      for(i=0;i<got.length;i++) total+=got[i].length;
+      var out=new Uint8Array(total),off=0;
+      for(i=0;i<got.length;i++){ out.set(got[i],off); off+=got[i].length; }
+      got=null;
+      return out.buffer;
+    });
     return pre;
   }
   load();
@@ -1844,7 +1880,7 @@ window.__app={jump:jump,toFinale:toFinale,showScreen:showScreen,openWall:openWal
     }).catch(function(e){
       pre=null;
       var m=(e&&e.message)||'';
-      fail(m==='timeout'?'数据没下来（网络慢），再点一次':'网络没连上，再点一次');
+      fail(m==='timeout'?'这一片数据超时了，再点一次':'数据没下来，再点一次');
     });
   }
 
